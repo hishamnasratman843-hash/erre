@@ -1,0 +1,28 @@
+{
+  "name": "act-manager-desktop",
+  "productName": "ACT Manager",
+  "version": "1.0.0",
+  "description": "ACT Manager - Windows app",
+  "main": "main.js",
+  "author": "ACT",
+  "license": "UNLICENSED",
+  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis --x64" },
+  "devDependencies": { "electron": "31.7.7", "electron-builder": "24.13.3" },
+  "build": {
+    "appId": "com.act.manager",
+    "productName": "ACT Manager",
+    "artifactName": "ACT-Manager-Setup.${ext}",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "offline.html", "package.json"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ACT Manager",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

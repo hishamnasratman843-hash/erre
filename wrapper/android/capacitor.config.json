@@ -1,0 +1,12 @@
+{
+  "appId": "com.act.manager",
+  "appName": "ACT Manager",
+  "webDir": "www",
+  "server": {
+    "url": "https://hishamnasratman843-hash.github.io/-ACT-Managerr/",
+    "cleartext": false,
+    "errorPath": "offline.html",
+    "allowNavigation": ["hishamnasratman843-hash.github.io", "*.firebaseapp.com", "*.googleapis.com", "*.gstatic.com", "*.workers.dev"]
+  },
+  "android": { "appendUserAgent": "ACTApp", "allowMixedContent": false, "backgroundColor": "#000000" }
+}
