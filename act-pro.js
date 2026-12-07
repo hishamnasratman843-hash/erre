@@ -287,8 +287,7 @@
       ['🎧', 'linear-gradient(135deg,#0891b2,#22d3ee)', 'الإكسسوارات وقطع الغيار', '9 أقسام', { click: 'more-accessories' }],
       ['📦', 'linear-gradient(135deg,#2563eb,#38bdf8)', 'الجرد وملصقات الأسعار', 'باركود وطباعة', { tool: 'stock' }, 'جديد'],
       ['💾', 'linear-gradient(135deg,#059669,#34d399)', 'نسخة احتياطية وتصدير', 'ملف استعادة وExcel', { tool: 'backup' }, 'جديد'],
-      ['👤', 'linear-gradient(135deg,#2563eb,#38bdf8)', 'حسابي', 'بيانات الحساب والاشتراك', { click: 'nav-account' }],
-      ['⚙️', 'linear-gradient(135deg,#475569,#94a3b8)', 'الإعدادات', 'إعدادات النظام', { click: 'more-settings' }]]]
+        ['⚙️', 'linear-gradient(135deg,#475569,#94a3b8)', 'الإعدادات', 'إعدادات النظام', { click: 'more-settings' }]]]
   ];
   function buildMore(){
     const sec = $('more-section'); if (!sec || $('pro-more')) return;

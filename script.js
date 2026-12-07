@@ -1777,6 +1777,7 @@ if (loginEmail) {
 
 function showLoginPage() {
 
+    try { localStorage.removeItem("actKnownSignedIn"); } catch (_) {}
     actAuthSettled();
 
     currentUser = null;
@@ -2282,9 +2283,11 @@ async function showActFirstWelcome(appReady) {
 
 // شاشة الترحيب تظهر في كل فتح للبرنامج، وتفضل لحد ما يتحدد الشاشة التالية (الرئيسية أو تسجيل الدخول)
 // عشان شاشة التسجيل ماتلمحش لحظة وتختفي. فيه حد أقصى للانتظار عشان ماتعلقش أبدًا.
+const actKnownSession = (function () { try { return !!(localStorage.getItem("actKnownSignedIn") || localStorage.getItem("actGateVerifiedUid")); } catch (_) { return false; } })();
+if (actKnownSession && loginPage) { loginPage.style.display = "none"; }
 showActFirstWelcome(Promise.race([
     actAuthSettledPromise,
-    new Promise(resolve => setTimeout(resolve, 20000))
+    new Promise(resolve => setTimeout(resolve, actKnownSession ? 60000 : 20000))
 ]));
 
 // ======================================================
@@ -2343,7 +2346,7 @@ if (isEmailAccount) {
 
         try {
 
-            await user.reload();
+            await Promise.race([user.reload(), new Promise(function (_, reject) { setTimeout(function () { reject(new Error("reload-timeout")); }, 4000); })]);
 
             user = auth.currentUser;
 
@@ -2381,7 +2384,25 @@ if (isEmailAccount) {
 
 // التحقق من الاشتراك والجهاز من الخدمة الخلفية قبل فتح أي بيانات
 try {
-    const gateResult = await actVerifySubscriptionAndDevice(user);
+    const verifiedBeforeFast = (function () { try { return localStorage.getItem("actGateVerifiedUid") === String(user.uid); } catch (_) { return false; } })();
+    const gatePromise = actVerifySubscriptionAndDevice(user);
+    let gateResult = null;
+    if (verifiedBeforeFast) {
+        // ACT FIX: جهاز اتحقق منه قبل كده — ندخل علطول لو الشبكة بطيئة، ونكمل التحقق في الخلفية.
+        gateResult = await Promise.race([gatePromise, new Promise(function (resolve) { setTimeout(function () { resolve({ timeout: true }); }, 3500); })]);
+        if (gateResult && gateResult.timeout) {
+            gateResult = null;
+            gatePromise.catch(async function (lateError) {
+                if (lateError && (lateError.denied || lateError.status === 401 || lateError.status === 403)) {
+                    alert(lateError.message || "تعذر التحقق من صلاحية الحساب.");
+                    await signOut(auth).catch(function () {});
+                    showLoginPage();
+                }
+            });
+        }
+    } else {
+        gateResult = await gatePromise;
+    }
     if (gateResult?.blocked) return;
 } catch (gateError) {
     const explicitlyDenied = !!(gateError && (gateError.denied || gateError.status === 401 || gateError.status === 403));
@@ -2401,6 +2422,7 @@ try {
 
 // ابدأ تحميل بيانات المستخدم خلف شاشة الترحيب، ولا تُخفِ الشاشة حتى يكتمل التحميل.
 await openAppForUser(user);
+            try { localStorage.setItem("actKnownSignedIn", String(user.uid)); } catch (_) {}
             actAuthSettled();
 
         } catch (error) {
@@ -22713,6 +22735,8 @@ document.documentElement.classList.toggle(
 
     function navigateToResult(result) {
         closeResults();
+        // ACT FIX: نتائج أقسام الأدوات (بيع سريع / جرد / أقساط ...) تفتح القسم وتروح على الصنف مباشرة
+        if (result && result.tool && typeof window.actOpenToolResult === "function") { window.actOpenToolResult(result); return; }
         const destination = result.destination || {};
         const sectionId = destination.section;
 
@@ -22794,7 +22818,7 @@ document.documentElement.classList.toggle(
         }
 
         const interfaceItems = readInterfaceItems();
-        const dataItems = readStoredRecords();
+        const dataItems = readStoredRecords().concat(typeof window.actToolSearchItems === "function" ? window.actToolSearchItems() : []);
 
         const allItems = interfaceItems.concat(dataItems);
 

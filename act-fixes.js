@@ -102,7 +102,7 @@
   });
 
   /* ---------- شبكة أمان لزر الرجوع: أي قسم داخل «المزيد» بدون زر رجوع موحّد ياخد واحد ---------- */
-  const MORE_SECTIONS = ['customer-management-section', 'safe-overview-section', 'settings-section', 'training-section', 'accessories-section', 'general-reports-section', 'employees-section', 'wallet-section', 'day-close-section', 'account-section', 'independent-purchases-section'];
+  const MORE_SECTIONS = ['customer-management-section', 'safe-overview-section', 'settings-section', 'training-section', 'accessories-section', 'general-reports-section', 'employees-section', 'wallet-section', 'day-close-section'];
   function ensureBack() {
     MORE_SECTIONS.forEach(id => {
       const sec = $(id); if (!sec || sec.querySelector('.act-unified-back')) return;
@@ -131,7 +131,7 @@
   function fitPage() {
     const page = $('pro-page'), nav = $('bottom-navigation'); if (!page) return;
     let top = 0, bot = 0;
-    if (nav && nav.offsetParent !== null) {
+    if (nav && getComputedStyle(nav).display !== 'none') {
       const r = nav.getBoundingClientRect(), vh = window.innerHeight;
       if (r.height > 0 && r.top < vh / 2) top = Math.max(0, Math.round(r.bottom));
       else if (r.height > 0) bot = Math.max(0, Math.round(vh - r.top));
@@ -203,4 +203,84 @@
     return true;
   }
   let n = 0; const iv = setInterval(() => { if (tryRestore() || ++n > 40) clearInterval(iv); }, 500);
+})();
+
+/* ---------- 1) العنوان العلوي في الرئيسية فقط ---------- */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  function sync() {
+    const h = $('home-section'); const on = !!h && getComputedStyle(h).display !== 'none' && h.offsetHeight > 0;
+    document.body.classList.toggle('fx-home', on);
+  }
+  sync(); setInterval(sync, 300);
+  document.addEventListener('click', () => { setTimeout(sync, 60); setTimeout(sync, 400); }, true);
+})();
+
+/* ---------- 2) البحث: أصناف أقسام الأدوات تفتح القسم وتروح على الصنف ---------- */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const U = () => window.actProUtil;
+  const norm = v => String(v == null ? '' : v).toLocaleLowerCase('ar').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْـ]/g, '').trim();
+  const TOOL_NAME = { pos: 'بيع سريع', stock: 'جرد وملصقات الأسعار', inst: 'الأقساط', trade: 'المقايضة', passport: 'جواز الجهاز', targets: 'الأهداف والعمولات', rem: 'مركز التذكيرات' };
+
+  window.actToolSearchItems = function () {
+    const u = U(); if (!u) return []; const out = [];
+    const push = (tool, title, detail, extra, id) => { if (!title) return; out.push({ kind: 'record', tool, id, title: String(title), detail: detail + ' • ' + TOOL_NAME[tool], key: 'tool:' + tool + ':' + (id || title), searchText: norm(title + ' ' + detail + ' ' + (extra || '')) }); };
+    try { (u.accItems() || []).forEach(a => { if (!a) return; push('stock', a.name, 'إكسسوار', a.code + ' ' + (a.barcode || '')); push('pos', a.name, 'إكسسوار', a.code); }); } catch (_) {}
+    try { (u.saleDevices() || []).forEach(d => { const nm = d.phoneName || d.name; const sn = d.serialNumber || d.serial || ''; if (!nm) return; push('pos', nm, 'جهاز' + (sn ? ' • ' + sn : ''), sn); if (sn) push('passport', sn, nm, nm); }); } catch (_) {}
+    try { (u.instList ? u.instList() : []).forEach(c => { if (c) push('inst', c.customer || 'عقد', 'قسط' + (c.item ? ' • ' + c.item : ''), (c.phone || '') + ' ' + (c.item || ''), c.id); }); } catch (_) {}
+    try { (window.actData && window.actData.employees ? window.actData.employees() : []).forEach(e => { const nm = e && (e.name || e.fullName); if (nm) push('targets', nm, 'موظف', ''); }); } catch (_) {}
+    return out;
+  };
+
+  function highlight(root, text) {
+    if (!root) return;
+    const q = norm(text); if (!q) return;
+    const cards = [...root.querySelectorAll('.pp-card, .pp-item, .pp-row, article, li, .pp-pick, .pp-cart')].filter(e => norm(e.textContent).includes(q));
+    const el = cards.sort((a, b) => a.textContent.length - b.textContent.length)[0];
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('fx-hl'); setTimeout(() => el.classList.remove('fx-hl'), 2600); }
+  }
+  window.actOpenToolResult = function (r) {
+    if (!window.actProOpen) return;
+    window.actProOpen(r.tool);
+    const tryIt = (n) => {
+      const page = $('pro-page'); if (!page || page.hidden) { if (n < 10) setTimeout(() => tryIt(n + 1), 150); return; }
+      if (r.tool === 'inst' && r.id) { const o = page.querySelector('[data-i-open="' + CSS.escape(String(r.id)) + '"]'); if (o) { o.click(); setTimeout(() => highlight($('pro-page'), r.title), 250); return; } }
+      const inp = page.querySelector('.pp-search input'); 
+      if (inp && (r.tool === 'pos' || r.tool === 'stock' || r.tool === 'passport')) { inp.value = r.title; inp.dispatchEvent(new Event('input', { bubbles: true })); setTimeout(() => highlight($('pro-page'), r.title), 300); return; }
+      setTimeout(() => highlight(page, r.title), 250);
+    };
+    setTimeout(() => tryIt(0), 250);
+  };
+
+  /* بحث «المزيد»: بيعرض كمان الأصناف الموجودة جوه الأقسام */
+  document.addEventListener('input', e => {
+    const t = e.target; if (!t || t.id !== 'pro-more-q') return;
+    let box = $('fx-more-results');
+    if (!box) { box = document.createElement('div'); box.id = 'fx-more-results'; const host = t.closest('.pm-search'); if (host) host.after(box); else return; }
+    const q = norm(t.value); if (q.length < 2) { box.innerHTML = ''; return; }
+    const seen = new Set(); const hits = window.actToolSearchItems().filter(i => i.searchText.includes(q)).filter(i => { const k = i.key; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 8);
+    window.__fxMoreHits = hits;
+    box.innerHTML = hits.length ? '<div class="fx-mr-h">🔎 أصناف داخل الأقسام</div>' + hits.map((h, i) => '<button type="button" data-fx-hit="' + i + '"><span>📄</span><span><b>' + String(h.title).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</b><small>' + String(h.detail).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) + '</small></span></button>').join('') : '';
+  });
+  document.addEventListener('click', e => {
+    const b = e.target && e.target.closest && e.target.closest('[data-fx-hit]'); if (!b) return;
+    const h = (window.__fxMoreHits || [])[Number(b.dataset.fxHit)]; if (h) window.actOpenToolResult(h);
+  });
+})();
+
+/* ضبط مسافة صفحة الأداة تحت الشريط باستمرار (يضمن ظهور زر الرجوع من أول فتحة) */
+(function () {
+  const $ = id => document.getElementById(id);
+  function fit() {
+    const page = $('pro-page'), nav = $('bottom-navigation'); if (!page || page.hidden || !nav) return;
+    const cs = getComputedStyle(nav); if (cs.display === 'none') return;
+    const r = nav.getBoundingClientRect(), vh = window.innerHeight; let top = 0, bot = 0;
+    if (r.height > 0 && r.top < vh / 2) top = Math.max(0, Math.round(r.bottom)); else if (r.height > 0) bot = Math.max(0, Math.round(vh - r.top));
+    page.style.setProperty('--fx-top', top + 'px'); page.style.setProperty('--fx-bot', bot + 'px');
+  }
+  setInterval(fit, 250);
+  document.addEventListener('click', () => { setTimeout(fit, 30); setTimeout(fit, 150); }, true);
 })();
